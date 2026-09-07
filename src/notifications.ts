@@ -23,9 +23,9 @@ const storage = createAsyncStorage('skglfemlv');
 const STORAGE_KEY = 'app.notifications';
 const PENDING_KEY = 'app.notifications.pendingResponse';
 
-/** Spinner / live wait before the card finishes updating. */
-const CARD_UPDATE_MAX_MS = 60_000;
-const CARD_UPDATE_MIN_MS = 15_000;
+/** Spinner / live wait before the card finishes updating (manual). */
+const CARD_UPDATE_MIN_MS = 90_000; // 1.5 min
+const CARD_UPDATE_MAX_MS = 120_000; // 2 min
 
 /** Displayed gap for automatic (non-manual) updates. */
 const NOTIFY_GAP_MIN_MS = 10 * 60 * 1000;
@@ -58,14 +58,85 @@ function randomNotifyGapMs() {
   return randomBetween(NOTIFY_GAP_MIN_MS, NOTIFY_GAP_MAX_MS);
 }
 
-function sameMinute(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate() &&
-    a.getHours() === b.getHours() &&
-    a.getMinutes() === b.getMinutes()
-  );
+/** Stable 10–60 min gap derived from response time (idempotent normalize). */
+function stableNotifyGapMs(receivedAt: Date) {
+  const span = NOTIFY_GAP_MAX_MS - NOTIFY_GAP_MIN_MS;
+  return NOTIFY_GAP_MIN_MS + (Math.abs(receivedAt.getTime()) % (span + 1));
+}
+
+function dayKey(date: Date) {
+  return `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}`;
+}
+
+function sortByTimeDesc(list: AppNotification[]) {
+  return [...list].sort((a, b) => b.at.getTime() - a.at.getTime());
+}
+
+function isManualId(id: string) {
+  return id.startsWith('manual-');
+}
+
+/**
+ * Auto history: one request+response pair per calendar day (latest response).
+ * Request is always earlier than its response.
+ * Manual pairs are kept as-is. Always newest-first.
+ */
+function normalizeItems(list: AppNotification[]): AppNotification[] {
+  const manuals = list.filter(item => isManualId(item.id));
+  const nonManual = list.filter(item => !isManualId(item.id));
+
+  const responsesByDay = new Map<string, AppNotification>();
+  const requestsByDay = new Map<string, AppNotification>();
+
+  for (const item of nonManual) {
+    const key = dayKey(item.at);
+    if (item.title === TITLE_RESPONSE || item.id.startsWith('auto-res-')) {
+      const prev = responsesByDay.get(key);
+      if (!prev || item.at.getTime() > prev.at.getTime()) {
+        responsesByDay.set(key, {
+          id: `auto-res-${key}`,
+          title: TITLE_RESPONSE,
+          body: BODY_RESPONSE,
+          at: new Date(item.at.getTime()),
+        });
+      }
+    }
+    if (item.title === TITLE_REQUEST || item.id.startsWith('auto-req-')) {
+      const prev = requestsByDay.get(key);
+      // Prefer the latest request that is still before we pick the response later.
+      if (!prev || item.at.getTime() > prev.at.getTime()) {
+        requestsByDay.set(key, {
+          id: `auto-req-${key}`,
+          title: TITLE_REQUEST,
+          body: BODY_REQUEST,
+          at: new Date(item.at.getTime()),
+        });
+      }
+    }
+  }
+
+  const autoPairs: AppNotification[] = [];
+  for (const [key, response] of responsesByDay) {
+    let request = requestsByDay.get(key);
+    // Request must be earlier than response; otherwise rebuild gap.
+    if (!request || request.at.getTime() >= response.at.getTime()) {
+      const gapMs = stableNotifyGapMs(response.at);
+      request = {
+        id: `auto-req-${key}`,
+        title: TITLE_REQUEST,
+        body: BODY_REQUEST,
+        at: new Date(response.at.getTime() - gapMs),
+      };
+    } else {
+      request = {
+        ...request,
+        id: `auto-req-${key}`,
+      };
+    }
+    autoPairs.push(response, request);
+  }
+
+  return sortByTimeDesc([...manuals, ...autoPairs]);
 }
 
 function trimItems() {
@@ -75,6 +146,7 @@ function trimItems() {
 }
 
 function commitItems() {
+  items = normalizeItems(items);
   trimItems();
   emit();
   void persistItems().catch(() => {});
@@ -129,36 +201,39 @@ function parseStored(raw: string): AppNotification[] {
 
 /** Latest «Отримали дані з реєстру» time, if any. */
 export function getLatestRegistryReceivedAt(): Date | null {
-  const item = items.find(entry => entry.title === TITLE_RESPONSE);
+  const sorted = sortByTimeDesc(items);
+  const item = sorted.find(entry => entry.title === TITLE_RESPONSE);
   return item ? item.at : null;
 }
 
-function hasResponseNear(receivedAt: Date, toleranceMs = 2_000) {
+function hasManualResponseNear(receivedAt: Date, toleranceMs = 2_000) {
   const ms = receivedAt.getTime();
   return items.some(
     item =>
+      isManualId(item.id) &&
       item.title === TITLE_RESPONSE &&
       Math.abs(item.at.getTime() - ms) < toleranceMs,
   );
 }
 
-function hasRequestNear(sentAt: Date, toleranceMs = 2_000) {
+function hasManualRequestNear(sentAt: Date, toleranceMs = 2_000) {
   const ms = sentAt.getTime();
   return items.some(
     item =>
+      isManualId(item.id) &&
       item.title === TITLE_REQUEST &&
       Math.abs(item.at.getTime() - ms) < toleranceMs,
   );
 }
 
-/** Prepend a request card; keeps previous history. */
-function pushRequest(sentAt: Date) {
-  if (hasRequestNear(sentAt)) {
+/** Manual request card; time must be before its response. */
+function pushManualRequest(sentAt: Date) {
+  if (hasManualRequestNear(sentAt)) {
     return;
   }
   items = [
     {
-      id: `req-${sentAt.getTime()}`,
+      id: `manual-req-${sentAt.getTime()}`,
       title: TITLE_REQUEST,
       body: BODY_REQUEST,
       at: new Date(sentAt.getTime()),
@@ -168,14 +243,22 @@ function pushRequest(sentAt: Date) {
   commitItems();
 }
 
-/** Prepend a response card; keeps previous history. */
+/** Manual / finalize response card. */
 export function pushResponse(receivedAt: Date) {
-  if (hasResponseNear(receivedAt)) {
+  if (hasManualResponseNear(receivedAt)) {
     return;
   }
+
+  // Prefer updating same-day auto card when this isn't an in-flight manual pair.
+  const pendingManual = pendingSentAt != null;
+  if (!pendingManual) {
+    ensureRegistryNotifications(receivedAt);
+    return;
+  }
+
   items = [
     {
-      id: `res-${receivedAt.getTime()}`,
+      id: `manual-res-${receivedAt.getTime()}`,
       title: TITLE_RESPONSE,
       body: BODY_RESPONSE,
       at: new Date(receivedAt.getTime()),
@@ -186,37 +269,37 @@ export function pushResponse(receivedAt: Date) {
 }
 
 /**
- * Seed or prepend an auto-update pair with a random 10–60 min gap.
- * Never wipes previous update history.
+ * Automatic update: one request+response pair per calendar day (latest).
+ * Request is always earlier than response (10–60 min gap).
  */
 export function ensureRegistryNotifications(receivedAt: Date) {
-  const latest = getLatestRegistryReceivedAt();
-  if (latest && sameMinute(latest, receivedAt)) {
+  const key = dayKey(receivedAt);
+  const autoResId = `auto-res-${key}`;
+  const autoReqId = `auto-req-${key}`;
+  const existing = items.find(item => item.id === autoResId);
+
+  if (existing && existing.at.getTime() >= receivedAt.getTime()) {
+    commitItems();
     return;
   }
 
-  // Already have history and this isn't a newer update — leave as is.
-  if (latest && receivedAt.getTime() <= latest.getTime()) {
-    return;
-  }
-
-  const gapMs = randomNotifyGapMs();
+  const gapMs = stableNotifyGapMs(receivedAt);
   const sentAt = new Date(receivedAt.getTime() - gapMs);
 
   items = [
     {
-      id: `res-${receivedAt.getTime()}`,
+      id: autoResId,
       title: TITLE_RESPONSE,
       body: BODY_RESPONSE,
       at: new Date(receivedAt.getTime()),
     },
     {
-      id: `req-${sentAt.getTime()}`,
+      id: autoReqId,
       title: TITLE_REQUEST,
       body: BODY_REQUEST,
       at: sentAt,
     },
-    ...items,
+    ...items.filter(item => item.id !== autoResId && item.id !== autoReqId),
   ];
   commitItems();
 }
@@ -230,8 +313,7 @@ export async function hydrateNotifications() {
 
     if (raw) {
       items = parseStored(raw);
-      trimItems();
-      emit();
+      commitItems();
     }
 
     if (!pendingRaw) {
@@ -245,23 +327,24 @@ export async function hydrateNotifications() {
     }
 
     const sentAtMs =
-      typeof pending.sentAt === 'number'
-        ? pending.sentAt
-        : pending.fireAt - randomNotifyGapMs();
+      typeof pending.sentAt === 'number' ? pending.sentAt : pending.fireAt - 30_000;
+
+    // Request must always be earlier than response.
+    const safeSentMs = Math.min(sentAtMs, pending.fireAt - 1_000);
 
     if (pending.fireAt <= Date.now()) {
       pendingFireAt = null;
       plannedReceivedAt = new Date(pending.fireAt);
-      pendingSentAt = new Date(sentAtMs);
-      pushRequest(new Date(sentAtMs));
+      pendingSentAt = new Date(safeSentMs);
+      pushManualRequest(new Date(safeSentMs));
       pushResponse(new Date(pending.fireAt));
       pendingSentAt = null;
       plannedReceivedAt = null;
       await persistPending(null);
     } else {
       plannedReceivedAt = new Date(pending.fireAt);
-      pendingSentAt = new Date(sentAtMs);
-      pushRequest(new Date(sentAtMs));
+      pendingSentAt = new Date(safeSentMs);
+      pushManualRequest(new Date(safeSentMs));
       scheduleResponse(pending.fireAt);
       emit();
     }
@@ -285,6 +368,8 @@ function scheduleResponse(fireAt: number) {
 }
 
 export function getNotifications(): AppNotification[] {
+  // Must return a stable reference when the store is unchanged
+  // (useSyncExternalStore), otherwise React hits max update depth.
   return items;
 }
 
@@ -305,9 +390,8 @@ export function formatNotifyWhen(date: Date) {
 }
 
 /**
- * Manual update: request/response use real clock times.
- * Returns UI delay until the card finishes updating (15s–1 min).
- * Previous update cards are kept (max 12 total).
+ * Manual update: request/response use real clock times (request earlier).
+ * Returns UI delay until the card finishes updating (1.5–2 min).
  */
 export function beginCardUpdateFlow(): number {
   clearPendingTimer();
@@ -321,7 +405,7 @@ export function beginCardUpdateFlow(): number {
   plannedReceivedAt = receivedAt;
   pendingSentAt = sentAt;
 
-  pushRequest(sentAt);
+  pushManualRequest(sentAt);
 
   const fireAt = receivedAt.getTime();
   void persistPending({fireAt, sentAt: sentAt.getTime()}).catch(() => {});

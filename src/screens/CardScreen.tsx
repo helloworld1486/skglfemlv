@@ -523,7 +523,7 @@ export function CardScreen() {
                   </View>
                   <View style={styles.fields}>
                     <Text style={styles.fieldLabel}>Дата народження:</Text>
-                    <Text style={styles.fieldValue}>06.02.1988</Text>
+                    <Text style={styles.fieldValue}>05.02.1988</Text>
                     <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                       Відстрочка до:
                     </Text>
@@ -538,7 +538,7 @@ export function CardScreen() {
 
                 <View style={styles.nameRow}>
                   <View style={styles.nameBlock}>
-                    <Text style={styles.role}>Військовозабов'язаний</Text>
+                    <Text style={styles.role}>Військовозобов'язаний</Text>
                     <Text style={styles.name}>
                       ТИХОНЕНКО{'\n'}МАКСИМ{'\n'}Миколайович
                     </Text>

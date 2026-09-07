@@ -382,11 +382,11 @@ export function DocumentPreviewModal({
                   </View>
                   <View style={styles.profileFields}>
                     <Text style={styles.fieldLabel}>Дата народження:</Text>
-                    <Text style={styles.fieldValue}>06.02.1988</Text>
+                    <Text style={styles.fieldValue}>05.02.1988</Text>
                     <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                       РНОКПП:
                     </Text>
-                    <Text style={styles.fieldValue}>3217120212</Text>
+                    <Text style={styles.fieldValue}>3217720212</Text>
                   </View>
                 </View>
               </View>
@@ -395,15 +395,15 @@ export function DocumentPreviewModal({
                 <Row label="Відстрочка до:" value="28.12.2026" />
                 <Row
                   label="Тип відстрочки:"
-                  value="П.2 ч.1 ст.25"
+                  value="п.2 ч.1 ст.23"
                   stacked
                   last
                 />
               </View>
 
               <View style={styles.card}>
-                <Row label="Постанова ВЛК:" value="Придатний" stacked />
-                <Row label="Дата ВЛК:" value="24.07.2025" last />
+                <Row label="Постанова ВЛК:" value="—" stacked />
+                <Row label="Дата ВЛК:" value="—" last />
               </View>
 
               <View style={styles.card}>
@@ -413,7 +413,7 @@ export function DocumentPreviewModal({
                   stacked
                 />
                 <Row label="Звання:" value="Солдат" />
-                <Row label="ВОС:" value="969087" />
+                <Row label="ВОС:" value="999097" />
                 <Row
                   label="Категорія обліку:"
                   value="Військовозобов'язаний"
@@ -425,14 +425,14 @@ export function DocumentPreviewModal({
                 </Text>
                 <Row
                   label="Номер в реєстрі Оберіг:"
-                  value="300АД20362896II3200043"
+                  value="300420236289111200042"
                   stacked
                   last
                 />
               </View>
 
               <View style={styles.card}>
-                <Row label="Телефон:" value="+380 68 070 9153" stacked />
+                <Row label="Телефон:" value="+380 68 807 9133" stacked />
                 <Row
                   label="Email:"
                   value="maksym.tykhonenko88@gmail.com"
@@ -440,7 +440,7 @@ export function DocumentPreviewModal({
                 />
                 <Row
                   label="Адреса проживання:"
-                  value="Україна, Київська область, СВЯТОПЕТРІВСЬКЕ, ВУЛ.ШЕВЧЕНКА, Б. 14, кв."
+                  value="Україна, Київська область, СВЯТОПЕТРІВСЬКЕ, ВУЛ. ШЕВЧЕНКА, Б. 14, кв."
                   stacked
                   last
                 />
@@ -449,7 +449,7 @@ export function DocumentPreviewModal({
               <View style={styles.card}>
                 <View style={[styles.statusRow, styles.rowBorder]}>
                   <CheckIcon />
-                  <Text style={styles.statusText}>Дані оновлено вчасно</Text>
+                  <Text style={styles.statusText}>Дані уточнено вчасно</Text>
                 </View>
                 <Row
                   label="Дата останнього уточнення даних:"

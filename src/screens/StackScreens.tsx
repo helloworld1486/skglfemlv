@@ -77,11 +77,15 @@ export function SettingsScreen() {
   const [alerts, setAlerts] = useState(false);
   const [offlineQr, setOfflineQr] = useState(false);
 
-  const switchProps = {
-    trackColor: { false: '#C7C7CC', true: colors.orange },
-    thumbColor: '#FFFFFF',
-    ios_backgroundColor: '#C7C7CC',
-  } as const;
+  const switchProps = React.useMemo(
+    () =>
+      ({
+        trackColor: { false: '#C7C7CC', true: colors.orange },
+        thumbColor: '#FFFFFF',
+        ios_backgroundColor: '#C7C7CC',
+      }) as const,
+    [],
+  );
 
   return (
     <View style={styles.root}>
