@@ -231,7 +231,7 @@ const styles = StyleSheet.create({
   },
   navTitleWrap: {
     position: 'absolute',
-    left: 0,
+    left: -22,
     right: 0,
     top: 0,
     bottom: 0,
@@ -244,8 +244,8 @@ const styles = StyleSheet.create({
   },
   navTitle: {
     flexShrink: 1,
-    fontFamily: fonts.medium,
-    fontSize: 17,
+    fontFamily: fonts.regular,
+    fontSize: 20,
     letterSpacing: -0.7,
     color: '#000',
     textAlign: 'center',
@@ -278,6 +278,7 @@ const styles = StyleSheet.create({
     width: '100%',
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: 40,
   },
   zoomScroll: {
     flex: 1,

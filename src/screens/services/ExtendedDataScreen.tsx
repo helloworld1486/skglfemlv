@@ -49,10 +49,7 @@ export function ExtendedDataScreen() {
         >
           <Text style={styles.primaryBtnText}>Завантажити в PDF</Text>
         </Pressable>
-        <Pressable
-          style={styles.secondaryBtn}
-          onPress={() => {}}
-        >
+        <Pressable style={styles.secondaryBtn} onPress={() => {}}>
           <Text style={styles.secondaryBtnText}>Надіслати запит повторно</Text>
         </Pressable>
       </View>
@@ -88,9 +85,9 @@ const styles = StyleSheet.create({
     marginTop: -24,
   },
   iconCircle: {
-    width: 138,
-    height: 138,
-    borderRadius: 69,
+    width: 148,
+    height: 148,
+    borderRadius: 79,
     borderWidth: 6.5,
     borderColor: 'rgb(132, 129, 126)',
     alignItems: 'center',
@@ -98,8 +95,8 @@ const styles = StyleSheet.create({
     marginBottom: 28,
   },
   icon: {
-    width: 72,
-    height: 72,
+    width: 112,
+    height: 112,
   },
   title: {
     fontFamily: fonts.regular,

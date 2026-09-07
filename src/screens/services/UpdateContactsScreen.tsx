@@ -19,16 +19,15 @@ const QUESTION_ICON = require('../../assets/vacancies-question-icon.png');
 const FIELDS = [
   {
     label: 'Номер телефону',
-    value: '+380 68 807 9133',
+    value: '+380 68 399 4989',
   },
   {
     label: 'Адреса проживання',
-    value:
-      'Україна, Київська область, СВЯТОПЕТРІВСЬКЕ, ВУЛ. ШЕВЧЕНКА, Б. 14, кв.',
+    value: 'Україна, КИЇВ, КИЇВ, ВУЛ. ОЛІЙНИКА, б. 7, кв. 64',
   },
   {
     label: 'Email адреса',
-    value: 'maksym.tykhonenko88@gmail.com',
+    value: 'chesnokov.alexkid@gmail.com',
   },
 ] as const;
 

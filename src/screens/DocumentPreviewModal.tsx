@@ -367,7 +367,7 @@ export function DocumentPreviewModal({
             <View style={styles.cards}>
               <View style={[styles.card, styles.profileCard]}>
                 <Text style={styles.name}>
-                  ТИХОНЕНКО{'\n'}МАКСИМ{'\n'}Миколайович
+                  ЧЕСНОКОВ{'\n'}ОЛЕКСІЙ{'\n'}Миколайович
                 </Text>
                 <Text style={styles.role}>Військовозобов'язаний</Text>
                 <View style={styles.profileRow}>
@@ -382,34 +382,29 @@ export function DocumentPreviewModal({
                   </View>
                   <View style={styles.profileFields}>
                     <Text style={styles.fieldLabel}>Дата народження:</Text>
-                    <Text style={styles.fieldValue}>05.02.1988</Text>
+                    <Text style={styles.fieldValue}>20.03.1988</Text>
                     <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                       РНОКПП:
                     </Text>
-                    <Text style={styles.fieldValue}>3217720212</Text>
+                    <Text style={styles.fieldValue}>3222112078</Text>
                   </View>
                 </View>
               </View>
 
               <View style={styles.card}>
-                <Row label="Відстрочка до:" value="28.12.2026" />
-                <Row
-                  label="Тип відстрочки:"
-                  value="п.2 ч.1 ст.23"
-                  stacked
-                  last
-                />
+                <Row label="Відстрочка до:" value="29.01.2027" />
+                <Row label="Тип відстрочки:" value="бронювання" stacked last />
               </View>
 
               <View style={styles.card}>
-                <Row label="Постанова ВЛК:" value="—" stacked />
-                <Row label="Дата ВЛК:" value="—" last />
+                <Row label="Постанова ВЛК:" value="Придатний" stacked />
+                <Row label="Дата ВЛК:" value="24.07.2025" last />
               </View>
 
               <View style={styles.card}>
                 <Row
                   label="ТЦК та СП:"
-                  value="4 відділ Івано-Франківського РТЦК та СП (Рогатин)"
+                  value="Дарницький районний у м.Києві територіальний центр комплектування та соціальної підтримки"
                   stacked
                 />
                 <Row label="Звання:" value="Солдат" />
@@ -425,22 +420,22 @@ export function DocumentPreviewModal({
                 </Text>
                 <Row
                   label="Номер в реєстрі Оберіг:"
-                  value="300420236289111200042"
+                  value="260520251320515300281"
                   stacked
                   last
                 />
               </View>
 
               <View style={styles.card}>
-                <Row label="Телефон:" value="+380 68 807 9133" stacked />
+                <Row label="Телефон:" value="+380 68 399 4989" stacked />
                 <Row
                   label="Email:"
-                  value="maksym.tykhonenko88@gmail.com"
+                  value="chesnokov.alexkid@gmail.com"
                   stacked
                 />
                 <Row
                   label="Адреса проживання:"
-                  value="Україна, Київська область, СВЯТОПЕТРІВСЬКЕ, ВУЛ. ШЕВЧЕНКА, Б. 14, кв."
+                  value="Україна, КИЇВ, КИЇВ, ВУЛ. ОЛІЙНИКА, б. 7, кв. 64"
                   stacked
                   last
                 />
@@ -453,7 +448,7 @@ export function DocumentPreviewModal({
                 </View>
                 <Row
                   label="Дата останнього уточнення даних:"
-                  value="04.09.2026"
+                  value="04.08.2025"
                   last
                 />
               </View>
@@ -563,7 +558,7 @@ const styles = StyleSheet.create({
   },
   photoImage: {
     width: '100%',
-    height: '100%',
+    height: '103%',
   },
   profileFields: {
     flex: 1,

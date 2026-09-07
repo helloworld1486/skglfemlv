@@ -486,7 +486,7 @@ export function CardScreen() {
             {isBack ? (
               <View style={styles.backInner}>
                 <Text style={styles.backKicker}>
-                  QR-код дійсний до 28 грудня 2026
+                  QR-код дійсний до 29 січня 2027
                 </Text>
                 <Image
                   source={QR_IMAGE}
@@ -523,11 +523,11 @@ export function CardScreen() {
                   </View>
                   <View style={styles.fields}>
                     <Text style={styles.fieldLabel}>Дата народження:</Text>
-                    <Text style={styles.fieldValue}>05.02.1988</Text>
+                    <Text style={styles.fieldValue}>20.03.1988</Text>
                     <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                       Відстрочка до:
                     </Text>
-                    <Text style={styles.fieldValue}>28.12.2026</Text>
+                    <Text style={styles.fieldValue}>29.01.2027</Text>
                   </View>
                 </View>
 
@@ -540,7 +540,7 @@ export function CardScreen() {
                   <View style={styles.nameBlock}>
                     <Text style={styles.role}>Військовозобов'язаний</Text>
                     <Text style={styles.name}>
-                      ТИХОНЕНКО{'\n'}МАКСИМ{'\n'}Миколайович
+                      ЧЕСНОКОВ{'\n'}ОЛЕКСІЙ{'\n'}Миколайович
                     </Text>
                   </View>
                   <Pressable
@@ -694,7 +694,7 @@ const styles = StyleSheet.create({
   },
   photoImage: {
     width: '100%',
-    height: '100%',
+    height: '104%',
   },
   fields: {
     flex: 1,
