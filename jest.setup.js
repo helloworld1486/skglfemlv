@@ -26,15 +26,6 @@ jest.mock('react-native-qrcode-svg', () => {
   return RN.View;
 });
 
-jest.mock('@sbaiahmed1/react-native-biometrics', () => ({
-  isSensorAvailable: jest.fn(async () => ({
-    available: false,
-    isDeviceSecure: false,
-  })),
-  simplePrompt: jest.fn(async () => ({success: false})),
-  authenticateWithOptions: jest.fn(async () => ({success: false})),
-}));
-
 jest.mock('react-native-svg', () => {
   const RN = require('react-native');
   return {
