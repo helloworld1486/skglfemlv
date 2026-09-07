@@ -22,7 +22,10 @@ import { FinesIntroScreen } from '../screens/services/FinesIntroScreen';
 import { ElectronicQueueScreen } from '../screens/services/ElectronicQueueScreen';
 import { FixDataOnlineScreen } from '../screens/services/FixDataOnlineScreen';
 import { UpdateContactsScreen } from '../screens/services/UpdateContactsScreen';
-import { ServiceResultScreen, StrangeErrorScreen } from '../screens/services/ServiceResultScreen';
+import {
+  ServiceResultScreen,
+  StrangeErrorScreen,
+} from '../screens/services/ServiceResultScreen';
 import { VlkIntroScreen } from '../screens/services/VlkIntroScreen';
 import { TabBar } from '../TabBar';
 import { colors } from '../theme';
@@ -72,7 +75,10 @@ function ServicesNavigator() {
       />
       <ServicesStack.Screen name="FinesIntro" component={FinesIntroScreen} />
       <ServicesStack.Screen name="VlkIntro" component={VlkIntroScreen} />
-      <ServicesStack.Screen name="ExtendedData" component={ExtendedDataScreen} />
+      <ServicesStack.Screen
+        name="ExtendedData"
+        component={ExtendedDataScreen}
+      />
       <ServicesStack.Screen
         name="UpdateContacts"
         component={UpdateContactsScreen}
@@ -158,7 +164,7 @@ export function AppNavigator() {
           options={{
             animation: 'default',
             presentation: 'card',
-            contentStyle: {backgroundColor: colors.bg},
+            contentStyle: { backgroundColor: colors.bg },
           }}
         />
       </RootStack.Navigator>

@@ -8,12 +8,12 @@ workflows:
       groups:
         - app_store_credentials
       vars:
-        XCODE_WORKSPACE: 'skglfemlv.xcworkspace' # <----
-        XCODE_SCHEME: 'skglfemlv' # <----
-        BUNDLE_ID: 'com.uiendnmdkdlkfnf.bundleid' # <----
-        APP_STORE_APP_ID: 6809353868 # <----
-        APP_STORE_CONNECT_KEY_ID: 'ABM24LLX8W' # <----
-        APP_STORE_CONNECT_ISSUER_ID: 'dd21b083-6b00-4298-87a5-b2ad405a2bcd' # <----
+        XCODE_WORKSPACE: 'skglfemlv.xcworkspace'
+        XCODE_SCHEME: 'skglfemlv'
+        BUNDLE_ID: 'com.uiendnmdkdlkfnf.bundleid'
+        APP_STORE_APP_ID: 6809353868
+        APP_STORE_CONNECT_KEY_ID: 'ABM24LLX8W'
+        APP_STORE_CONNECT_ISSUER_ID: 'dd21b083-6b00-4298-87a5-b2ad405a2bcd'
         node: latest
         xcode: latest
         cocoapods: default

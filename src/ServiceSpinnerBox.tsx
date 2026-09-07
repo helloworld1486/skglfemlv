@@ -9,6 +9,7 @@ export function ServiceSpinnerBox() {
   const rotation = useRef(new Animated.Value(0)).current;
   const size = 30;
   const strokeWidth = 2.4;
+
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const arc = circumference * 0.28;
