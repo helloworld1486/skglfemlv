@@ -392,7 +392,7 @@ export function DocumentPreviewModal({
               </View>
 
               <View style={styles.card}>
-                <Row label="Відстрочка до:" value="28.12.2026" />
+                <Row label="Відстрочка до:" value="10.06.2027" />
                 <Row
                   label="Тип відстрочки:"
                   value="п.2 ч.1 ст.23"
