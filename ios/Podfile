@@ -30,5 +30,12 @@ target 'skglfemlv' do
       :mac_catalyst_enabled => false,
       # :ccache_enabled => true
     )
+    # Xcode 26+/27: global CODE_SIGN_STYLE=Manual from build-ipa must not
+    # apply to Pods library targets ("does not support provisioning profiles").
+    installer.pods_project.targets.each do |target|
+      target.build_configurations.each do |cfg|
+        cfg.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+      end
+    end
   end
 end
