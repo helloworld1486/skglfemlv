@@ -9,7 +9,6 @@ workflows:
       vars:
         XCODE_WORKSPACE: skglfemlv.xcworkspace
         XCODE_SCHEME: skglfemlv
-        XCODE_PROJECT: skglfemlv.xcodeproj
         BUNDLE_ID: com.jkdsjewjkew.nmnmewnmekslkf
         APP_STORE_APP_ID: 6849078056
         APP_STORE_CONNECT_KEY_ID: 35X473Y52D
@@ -41,6 +40,11 @@ workflows:
           keychain initialize
       - name: Fetch signing files
         script: |
+          set -euo pipefail
+          # CLI expects KEY_IDENTIFIER; map from KEY_ID if needed
+          if [ -z "${APP_STORE_CONNECT_KEY_IDENTIFIER:-}" ] && [ -n "${APP_STORE_CONNECT_KEY_ID:-}" ]; then
+            export APP_STORE_CONNECT_KEY_IDENTIFIER="$APP_STORE_CONNECT_KEY_ID"
+          fi
           app-store-connect fetch-signing-files "$BUNDLE_ID" \
             --type IOS_APP_STORE \
             --create
@@ -48,6 +52,19 @@ workflows:
         script: |
           keychain add-certificates
           security find-identity -v -p codesigning
+      - name: Verify provisioning profiles exist
+        script: |
+          set -euo pipefail
+          PROFILES_DIR="$HOME/Library/MobileDevice/Provisioning Profiles"
+          mkdir -p "$PROFILES_DIR"
+          echo "Profiles in $PROFILES_DIR:"
+          ls -la "$PROFILES_DIR" || true
+          COUNT="$(find "$PROFILES_DIR" -name '*.mobileprovision' 2>/dev/null | wc -l | tr -d ' ')"
+          echo "Found $COUNT provisioning profile(s)"
+          if [ "$COUNT" = "0" ]; then
+            echo "No provisioning profiles found. Check CERTIFICATE_PRIVATE_KEY and App Store Connect API key access for $BUNDLE_ID"
+            exit 1
+          fi
       - name: Increment build number
         script: |
           set -euo pipefail
@@ -57,12 +74,23 @@ workflows:
           agvtool new-version -all "$((LATEST + 1))"
       - name: Set up code signing settings in Xcode project
         script: |
+          set -euo pipefail
+          # Must target the app project only (avoid node_modules *.xcodeproj)
           xcode-project use-profiles \
-            --project "$CM_BUILD_DIR/ios/$XCODE_PROJECT"
+            --project ios/skglfemlv.xcodeproj
+          echo "Signing settings after use-profiles:"
+          xcodebuild -project ios/skglfemlv.xcodeproj \
+            -scheme "$XCODE_SCHEME" \
+            -showBuildSettings \
+            | grep -E 'PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_STYLE|CODE_SIGN_IDENTITY|PROVISIONING_PROFILE|DEVELOPMENT_TEAM' || true
+          if ! grep -q 'PROVISIONING_PROFILE' ios/skglfemlv.xcodeproj/project.pbxproj; then
+            echo "ERROR: use-profiles did not write PROVISIONING_PROFILE into project.pbxproj"
+            exit 1
+          fi
       - name: Build IPA for distribution
         script: |
           xcode-project build-ipa \
-            --workspace "$CM_BUILD_DIR/ios/$XCODE_WORKSPACE" \
+            --workspace "ios/$XCODE_WORKSPACE" \
             --scheme "$XCODE_SCHEME" \
             --archive-flags="-destination 'generic/platform=iOS'"
     artifacts:
