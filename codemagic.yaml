@@ -4,47 +4,135 @@ workflows:
     max_build_duration: 120
     instance_type: mac_mini_m1
     environment:
-      xcode: '26.0'
       groups:
         - app_store_credentials
       vars:
-        XCODE_WORKSPACE: 'skglfemlv.xcworkspace'
-        XCODE_SCHEME: 'skglfemlv'
-        BUNDLE_ID: 'com.uiendnmdkdlkfnf.bundleid'
+        XCODE_WORKSPACE: skglfemlv.xcworkspace
+        XCODE_SCHEME: skglfemlv
+        BUNDLE_ID: com.uiendnmdkdlkfnf.bundleid
         APP_STORE_APP_ID: 6809353868
-        APP_STORE_CONNECT_KEY_ID: 'ABM24LLX8W'
-        APP_STORE_CONNECT_ISSUER_ID: 'dd21b083-6b00-4298-87a5-b2ad405a2bcd'
-        node: latest
-        xcode: latest
-        cocoapods: default
+        APP_STORE_CONNECT_KEY_ID: ABM24LLX8W
+        APP_STORE_CONNECT_ISSUER_ID: dd21b083-6b00-4298-87a5-b2ad405a2bcd
+      node: latest
+      xcode: 26.0
+      cocoapods: default
     triggering:
       events:
         - push
         - tag
         - pull_request
       branch_patterns:
+        - pattern: v2
+          include: true
+          source: true
         - pattern: develop
           include: true
           source: true
     scripts:
       - name: Install npm dependencies
-        script: npm install --force
+        script: |
+          npm install --force
       - name: Install CocoaPods dependencies
-        script: cd ios && pod install
+        script: |
+          cd ios && pod install
+      - name: Verify bundle ID matches project
+        script: |
+          set -euo pipefail
+          PROJECT_IDS="$(grep -E 'PRODUCT_BUNDLE_IDENTIFIER\s*=' ios/skglfemlv.xcodeproj/project.pbxproj | sed 's/.*= *//;s/;//' | sort -u)"
+          echo "BUNDLE_ID from yaml: $BUNDLE_ID"
+          echo "PRODUCT_BUNDLE_IDENTIFIER in project:"
+          echo "$PROJECT_IDS"
+          if ! echo "$PROJECT_IDS" | grep -qx "$BUNDLE_ID"; then
+            echo "ERROR: project bundle ID does not match BUNDLE_ID=$BUNDLE_ID"
+            exit 1
+          fi
       - name: Set up keychain for code signing
-        script: keychain initialize
+        script: |
+          keychain initialize
       - name: Fetch signing files
-        script: app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
-      - name: Use system default keychain
-        script: keychain add-certificates
+        script: |
+          set -euo pipefail
+          if [ -z "${APP_STORE_CONNECT_KEY_IDENTIFIER:-}" ] && [ -n "${APP_STORE_CONNECT_KEY_ID:-}" ]; then
+            export APP_STORE_CONNECT_KEY_IDENTIFIER="$APP_STORE_CONNECT_KEY_ID"
+          fi
+          echo "Fetching App Store profiles for $BUNDLE_ID"
+          app-store-connect fetch-signing-files "$BUNDLE_ID" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Add certificates to keychain
+        script: |
+          keychain add-certificates
+          security find-identity -v -p codesigning
+      - name: Verify provisioning profiles exist
+        script: |
+          set -euo pipefail
+          DIRS=(
+            "$HOME/Library/MobileDevice/Provisioning Profiles"
+            "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+          )
+          COUNT=0
+          for DIR in "${DIRS[@]}"; do
+            mkdir -p "$DIR"
+            echo "Profiles in $DIR:"
+            ls -la "$DIR" || true
+            COUNT=$((COUNT + $(find "$DIR" -name '*.mobileprovision' -o -name '*.provisionprofile' 2>/dev/null | wc -l | tr -d ' ')))
+          done
+          echo "Found $COUNT provisioning profile(s) total"
+          if [ "$COUNT" = "0" ]; then
+            echo "No provisioning profiles found. Check CERTIFICATE_PRIVATE_KEY and App Store Connect API key access for $BUNDLE_ID"
+            exit 1
+          fi
+          for DIR in "${DIRS[@]}"; do
+            find "$DIR" \( -name '*.mobileprovision' -o -name '*.provisionprofile' \) -print0 2>/dev/null \
+              | while IFS= read -r -d '' P; do
+                  echo "--- $P"
+                  security cms -D -i "$P" 2>/dev/null \
+                    | plutil -extract Entitlements.application-identifier raw - 2>/dev/null \
+                    || security cms -D -i "$P" 2>/dev/null | grep -A1 application-identifier || true
+                done
+          done
       - name: Increment build number
         script: |
-          cd $CM_BUILD_DIR/ios
-          agvtool new-version -all $(($(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID") + 1))
+          set -euo pipefail
+          cd "$CM_BUILD_DIR/ios"
+          LATEST="$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APP_ID" || echo 0)"
+          LATEST="${LATEST:-0}"
+          agvtool new-version -all "$((LATEST + 1))"
       - name: Set up code signing settings in Xcode project
-        script: xcode-project use-profiles --warn-only
+        script: |
+          set -euo pipefail
+          xcode-project use-profiles \
+            --project ios/skglfemlv.xcodeproj \
+            --archive-method app-store \
+            --code-signing-setup-verbose-logging
+          echo "Signing settings after use-profiles (Release):"
+          xcodebuild -project ios/skglfemlv.xcodeproj \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -showBuildSettings \
+            | grep -E 'PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN_STYLE|CODE_SIGN_IDENTITY|PROVISIONING_PROFILE|DEVELOPMENT_TEAM' || true
+          if ! grep -q 'PROVISIONING_PROFILE' ios/skglfemlv.xcodeproj/project.pbxproj; then
+            echo "ERROR: use-profiles did not write PROVISIONING_PROFILE into project.pbxproj"
+            echo "project.pbxproj signing-related lines:"
+            grep -E 'PRODUCT_BUNDLE_IDENTIFIER|CODE_SIGN|PROVISIONING|DEVELOPMENT_TEAM' ios/skglfemlv.xcodeproj/project.pbxproj || true
+            exit 1
+          fi
       - name: Build IPA for distribution
-        script: xcode-project build-ipa --workspace "$CM_BUILD_DIR/ios/$XCODE_WORKSPACE" --scheme "$XCODE_SCHEME" --archive-flags="-destination 'generic/platform=iOS'"
+        script: |
+          set -euo pipefail
+          if ! xcode-project build-ipa \
+            --workspace "ios/$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME" \
+            --export-options-plist "$HOME/export_options.plist" \
+            --archive-flags="-destination 'generic/platform=iOS'"; then
+            echo "==== xcodebuild errors (tail) ===="
+            find /tmp/xcodebuild_logs -type f 2>/dev/null \
+              | while read -r f; do
+                  echo "--- $f"
+                  grep -E 'error:|❌|does not support provisioning|ARCHIVE FAILED' "$f" | tail -80 || true
+                done
+            exit 1
+          fi
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log
@@ -52,7 +140,7 @@ workflows:
       - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
     publishing:
       app_store_connect:
-        api_key: '$APP_STORE_CONNECT_PRIVATE_KEY'
-        key_id: '$APP_STORE_CONNECT_KEY_ID'
-        issuer_id: '$APP_STORE_CONNECT_ISSUER_ID'
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_ID
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: true

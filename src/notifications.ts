@@ -405,11 +405,12 @@ export function beginCardUpdateFlow(): number {
   plannedReceivedAt = receivedAt;
   pendingSentAt = sentAt;
 
-  pushManualRequest(sentAt);
-
   const fireAt = receivedAt.getTime();
   void persistPending({fireAt, sentAt: sentAt.getTime()}).catch(() => {});
+  // Arm pendingFireAt before request emit so UI subscribers don't see a
+  // "finished" gap between request push and scheduleResponse.
   scheduleResponse(fireAt);
+  pushManualRequest(sentAt);
 
   return uiDelayMs;
 }
@@ -423,10 +424,24 @@ export function clearPlannedReceivedAt() {
   pendingSentAt = null;
 }
 
+/** Stop in-flight manual update timers/state (UI finished or cancelled). */
+export function completePendingCardUpdate() {
+  clearPendingTimer();
+  pendingFireAt = null;
+  plannedReceivedAt = null;
+  pendingSentAt = null;
+  void persistPending(null).catch(() => {});
+}
+
 export function getPendingCardUpdateRemainingMs(): number | null {
   if (!pendingFireAt) {
     return null;
   }
   const remaining = pendingFireAt - Date.now();
   return remaining > 0 ? remaining : null;
+}
+
+/** True while a manual card update is still waiting for its response. */
+export function hasPendingCardUpdate(): boolean {
+  return pendingFireAt != null && pendingFireAt > Date.now();
 }

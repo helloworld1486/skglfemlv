@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   Easing,
   Image,
   Modal,
@@ -20,8 +21,9 @@ import type { CardStackParamList } from '../navigation/types';
 import { useSheetScrim } from '../navigation/sheetScrim';
 import {
   beginCardUpdateFlow,
-  clearPlannedReceivedAt,
+  completePendingCardUpdate,
   getPendingCardUpdateRemainingMs,
+  hasPendingCardUpdate,
   peekPlannedReceivedAt,
   subscribeNotifications,
 } from '../notifications';
@@ -357,6 +359,7 @@ export function CardScreen() {
   const [updating, setUpdating] = useState(false);
   const [tickerText, setTickerText] = useState(getDocumentTickerText);
   const updateTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const updatingRef = useRef(false);
   const setScrim = useSheetScrim();
 
   const [cardHeight, setCardHeight] = useState(0);
@@ -365,6 +368,11 @@ export function CardScreen() {
   const qrSize = cardWidth - 14;
   const photoW = Math.round(cardWidth * 0.42);
   const photoH = Math.round(photoW * 1.28);
+
+  const setUpdatingState = useCallback((value: boolean) => {
+    updatingRef.current = value;
+    setUpdating(value);
+  }, []);
 
   useEffect(() => {
     setScrim(confirmOpen || docPreviewOpen || pdfOpen);
@@ -385,41 +393,72 @@ export function CardScreen() {
     return () => {
       if (updateTimer.current) {
         clearTimeout(updateTimer.current);
+        updateTimer.current = null;
       }
     };
   }, []);
 
-  const finishCardUpdate = () => {
-    const updatedAt = peekPlannedReceivedAt() ?? new Date();
-    clearPlannedReceivedAt();
-    void saveDocumentUpdatedAt(updatedAt);
-    setTickerText(getDocumentTickerText());
-    setUpdating(false);
-    updateTimer.current = null;
-  };
-
-  const startCardUpdate = () => {
+  const finishCardUpdate = useCallback(() => {
     if (updateTimer.current) {
       clearTimeout(updateTimer.current);
+      updateTimer.current = null;
     }
+    const updatedAt = peekPlannedReceivedAt() ?? new Date();
+    // Drop updating first so notification emits cannot re-enter this path.
+    setUpdatingState(false);
+    completePendingCardUpdate();
+    void saveDocumentUpdatedAt(updatedAt);
+    setTickerText(getDocumentTickerText());
+  }, [setUpdatingState]);
+
+  const armUpdateTimer = useCallback(
+    (delayMs: number) => {
+      if (updateTimer.current) {
+        clearTimeout(updateTimer.current);
+      }
+      setUpdatingState(true);
+      updateTimer.current = setTimeout(finishCardUpdate, Math.max(0, delayMs));
+    },
+    [finishCardUpdate, setUpdatingState],
+  );
+
+  const startCardUpdate = () => {
     const delayMs = beginCardUpdateFlow();
-    setUpdating(true);
-    updateTimer.current = setTimeout(finishCardUpdate, delayMs);
+    armUpdateTimer(delayMs);
   };
 
+  // Resume only on mount / app foreground — not on every notification emit
+  // (that race kept the yellow ticker stuck after the update finished).
   useEffect(() => {
     const resumePendingUpdate = () => {
-      const remainingMs = getPendingCardUpdateRemainingMs();
-      if (!remainingMs || updateTimer.current) {
+      if (updateTimer.current || updatingRef.current) {
         return;
       }
-      setUpdating(true);
-      updateTimer.current = setTimeout(finishCardUpdate, remainingMs);
+      const remainingMs = getPendingCardUpdateRemainingMs();
+      if (!remainingMs) {
+        return;
+      }
+      armUpdateTimer(remainingMs);
     };
 
     resumePendingUpdate();
-    return subscribeNotifications(resumePendingUpdate);
-  }, []);
+    const sub = AppState.addEventListener('change', state => {
+      if (state === 'active') {
+        resumePendingUpdate();
+      }
+    });
+    return () => sub.remove();
+  }, [armUpdateTimer]);
+
+  // Safety net: response already landed (pending cleared) but ticker still yellow.
+  useEffect(() => {
+    return subscribeNotifications(() => {
+      if (!updatingRef.current || hasPendingCardUpdate()) {
+        return;
+      }
+      finishCardUpdate();
+    });
+  }, [finishCardUpdate]);
 
   useEffect(() => {
     const id = progress.addListener(({ value }) => {
@@ -486,7 +525,7 @@ export function CardScreen() {
             {isBack ? (
               <View style={styles.backInner}>
                 <Text style={styles.backKicker}>
-                  QR-код дійсний до 29 січня 2027
+                  QR-код дійсний до 10 червня 2027
                 </Text>
                 <Image
                   source={QR_IMAGE}
@@ -527,7 +566,7 @@ export function CardScreen() {
                     <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
                       Відстрочка до:
                     </Text>
-                    <Text style={styles.fieldValue}>29.01.2027</Text>
+                    <Text style={styles.fieldValue}>10.06.2027</Text>
                   </View>
                 </View>
 
