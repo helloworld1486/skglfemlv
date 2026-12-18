@@ -35,6 +35,11 @@ target 'skglfemlv' do
     installer.pods_project.targets.each do |target|
       target.build_configurations.each do |cfg|
         cfg.build_settings['CODE_SIGNING_ALLOWED'] = 'NO'
+        # Local Xcode requires >= 15.0; some pods still ship 11/12/13.
+        deployment = cfg.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f
+        if deployment > 0 && deployment < 15.0
+          cfg.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.1'
+        end
       end
     end
   end
